@@ -1,43 +1,73 @@
 import mongoose, { HydratedDocument } from "mongoose";
+import { IPost, IReaction } from "../common/interface/post.interface";
+import { PrivacyPostEnum, ReactionEnum } from "../common/enum";
 
-export interface IPost {
-  author: mongoose.Types.ObjectId;
-  content?: string;
-  image?: string[];
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-const postSchema = new mongoose.Schema<IPost>(
+export const reactionSchema = new mongoose.Schema<IReaction>(
   {
-    author: {
+    createdBy: {
       type: mongoose.Types.ObjectId,
-      required: true,
       ref: "User",
+      required: true,
     },
-    content: {
-      type: String,
-      trim: true,
-      maxLength: 5000,
-    },
-    image: {
-      type: [String],
-      default: undefined,
-    },
+    emoji: { type: String, enum: ReactionEnum, default: ReactionEnum.LIKE },
   },
   {
     timestamps: true,
+    strictQuery: true,
+    autoIndex: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
   },
 );
 
-postSchema.index({ author: 1, createdAt: -1 });
+const postSchema = new mongoose.Schema<IPost>(
+  {
+    createdBy: {
+      type: mongoose.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    content: {
+      type: String,
+      min: 5,
+      max: 500000,
+      required: function (this) {
+        return !this.attachments?.length;
+      },
+    },
+    folderId: { type: Number, required: true },
+    attachments: { type: [String], default: undefined },
+    sharedBy: [{ type: mongoose.Types.ObjectId, ref: "User" }],
+    mentions: [{ type: mongoose.Types.ObjectId, ref: "User" }],
+    allowShare: { type: Boolean, default: true },
+    privacy: { type: String, enum: PrivacyPostEnum, default: PrivacyPostEnum.PUBLIC },
+    reactions: [reactionSchema],
+  },
+
+  {
+    timestamps: true,
+    strictQuery: true,
+    autoIndex: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  },
+);
+
+postSchema.virtual("comments", {
+  localField: "_id",
+  foreignField: "postId",
+  ref: "Comment",
+  justOne: true,
+});
+
+postSchema.index({ createdBy: 1, createdAt: -1 });
 
 postSchema.pre("validate", function () {
   const hasContent = Boolean(this.content?.trim());
-  const hasImages = Boolean(this.image && this.image.length > 0);
+  const hasAttachments = Boolean(this.attachments && this.attachments.length > 0);
 
-  if (!hasContent && !hasImages) {
-    this.invalidate("content", "Post must contain text or image");
+  if (!hasContent && !hasAttachments) {
+    this.invalidate("content", "Post must contain text or attachments");
   }
 });
 

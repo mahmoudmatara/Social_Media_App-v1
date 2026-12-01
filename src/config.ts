@@ -26,6 +26,8 @@ export const APP_PASSWORD: string = process.env.APP_PASSWORD as string;
 
 export const ACCESS_TOKEN_EXPIRES_IN: number = parseInt(process.env.ACCESS_TOKEN_EXPIRES_IN ?? "1800");
 export const REFRESH_TOKEN_EXPIRES_IN: number = parseInt(process.env.REFRESH_TOKEN_EXPIRES_IN ?? "31536000");
+export const AWS_S3_EXPIRES_IN: number = parseInt(process.env.AWS_S3_EXPIRES_IN ?? "1800");
+export const FIREBASE_SERVICE_ACCOUNT_PATH: string = process.env.FIREBASE_SERVICE_ACCOUNT_PATH as string;
 
 export const BUCKET: string = process.env.BUCKET as string;
 export const REGION: string = process.env.REGION as string;

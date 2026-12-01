@@ -3,24 +3,25 @@ import { friendRequestRepository, FriendRequestRepository } from "./../../common
 import { HydratedUser } from "../../model";
 import { toObjectId } from "../../common/utils";
 import { BadRequestException, ConflictException, NotFoundException } from "../../common/exception";
-import { FriendRequestActionEnum, FriendRequestStatusEnum } from "../../common/enum";
+import { FriendRequestActionEnum, FriendRequestStatusEnum, NotificationTypeEnum } from "../../common/enum";
 import { ListDto, RespondRequestDto, SuggestionsDto } from "./dto/friend.dto";
+import { UserNotificationService, userNotificationService } from "../notification/notification.service";
+
 export class FriendRequestService {
   private readonly userRepository: UserRepository;
   private readonly friendRequestRepository: FriendRequestRepository;
+  private readonly userNotificationService: UserNotificationService;
   constructor() {
     this.userRepository = new UserRepository();
     this.friendRequestRepository = friendRequestRepository;
+    this.userNotificationService = userNotificationService;
   }
 
   //1 - sendRequest
   async sendRequest(sender: HydratedUser, receiverId: string) {
     const receiver = toObjectId(receiverId);
-
-    //Forbidden send request to yourself
     if (sender._id.equals(receiver)) throw new BadRequestException("You cannot send a request to yourself");
 
-    //find user
     const receiverUser = await this.userRepository.findById({ id: receiver });
     if (!receiverUser) throw new NotFoundException("User not found");
 
@@ -44,6 +45,12 @@ export class FriendRequestService {
       if (old.status === FriendRequestStatusEnum.PENDING) throw new ConflictException("Friend request already sent");
       old.status = FriendRequestStatusEnum.PENDING;
       await old.save();
+      await this.userNotificationService.createNotification({
+        senderId: sender._id,
+        recipientId: receiver,
+        type: NotificationTypeEnum.FRIEND_REQUEST,
+        push: { title: "New friend request", body: `${sender.username} sent you a friend request` },
+      });
       return old;
     }
 
@@ -53,6 +60,13 @@ export class FriendRequestService {
         senderId: sender._id,
         receiverId: receiver,
       },
+    });
+
+    await this.userNotificationService.createNotification({
+      senderId: sender._id,
+      recipientId: receiver,
+      type: NotificationTypeEnum.FRIEND_REQUEST,
+      push: { title: "New friend request", body: `${sender.username} sent you a friend request` },
     });
     return request;
   }

@@ -1,15 +1,16 @@
 import { LogoutEnum } from "../../common/enum";
 import { ConflictException, NotFoundException } from "../../common/exception";
 import { UserRepository } from "../../common/repository";
-import { cloudService, CloudService, JwtPayloadType } from "../../common/service";
+import { cloudService, CloudService, JwtPayloadType, notificationService, NotificationService } from "../../common/service";
 import { ACCESS_TOKEN_EXPIRES_IN } from "../../config";
 import { HydratedUser } from "../../model";
 import { tokenService, TokenService } from "./../../common/service/token.service";
 import { cacheService, CacheService } from "../../common/service/cache.service";
 import { decryptionSecurity, encryptionSecurity } from "../../common/security";
 import { toObjectId } from "../../common/utils";
-import { SearchDto, UpdateProfileDto } from "./dto/user.dto";
+import { LogoutDto, SearchDto, UpdateProfileDto } from "./dto/user.dto";
 import { IFile } from "../../common/types/express.types";
+import { IUser } from "../../common/interface";
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -18,12 +19,14 @@ export class UserService {
   private readonly userRepository: UserRepository;
   private readonly cacheService: CacheService;
   private readonly cloudService: CloudService;
+  private readonly notificationService: NotificationService;
 
   constructor() {
     this.tokenService = tokenService;
     this.userRepository = new UserRepository();
     this.cacheService = cacheService;
     this.cloudService = cloudService;
+    this.notificationService = notificationService;
   }
 
   async rotateTokenService(payload: JwtPayloadType, user: HydratedUser, issuer: string) {
@@ -38,7 +41,7 @@ export class UserService {
     return data;
   }
 
-  async logoutService(payload: JwtPayloadType, user: HydratedUser, { action = LogoutEnum.DEVICE }) {
+  async logoutService(payload: JwtPayloadType, user: HydratedUser, { action = LogoutEnum.DEVICE, FCM }: LogoutDto) {
     switch (action) {
       case LogoutEnum.ALL:
         user.changeCredentialsTime = new Date();
@@ -48,10 +51,14 @@ export class UserService {
             prefix: this.tokenService.userBaseRevokeTokenKey({ userId: payload.sub }),
           }),
         });
+        await this.notificationService.removeFCMUser({ userId: user._id });
         break;
 
       default:
         await this.tokenService.createRevokeToken({ payload });
+        if (FCM) {
+          await this.notificationService.removeFCM({ userId: user._id, FCM });
+        }
         break;
     }
     return;
@@ -125,9 +132,32 @@ export class UserService {
     return { isPrivate };
   }
 
-  async profileImage(file: IFile, user: HydratedUser) {
-    user.image = await this.cloudService.uploadAsset({ file, path: `User/${user._id.toString()}/profile` });
+  async profileImage({ ContentType, Originalname }: { ContentType: string; Originalname: string }, user: HydratedUser): Promise<string> {
+    const { Key, url } = await this.cloudService.createPreSignedUploadAssetLink({ ContentType, Originalname, path: `User/${user._id.toString()}/profile` });
+    // user.image = Key as string;
+    // await user.save();
+    return url;
+  }
+
+  // async profileImage(file: IFile, user: HydratedUser): Promise<IUser> {
+  //   const oldImage = user.image;
+  //   const { Key } = await this.cloudService.uploadLargeAsset({ file, path: `User/${user._id.toString()}/profile` });
+  //   user.image = Key as string;
+  //   await user.save();
+  //   if (oldImage?.length) {
+  //     await this.cloudService.deleteAsset({ Key: oldImage });
+  //   }
+  //   await this.cloudService.deleteFolderByPrefix({ Prefix: `User/${user._id.toString()}` });
+  //   return user.toJSON();
+  // }
+
+  async profileCoverImage(files: IFile[], user: HydratedUser): Promise<IUser> {
+    const oldCoverImage = user.coverImage;
+    user.coverImage = await this.cloudService.uploadAssets({ files, path: `User/${user._id.toString()}/profile/cover` });
     await user.save();
+    if (oldCoverImage?.length) {
+      await this.cloudService.deleteAssets({ Keys: oldCoverImage });
+    }
     return user.toJSON();
   }
 }

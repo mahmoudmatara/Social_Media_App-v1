@@ -4,4 +4,5 @@ dist
 .env.*
 .vscode
 src/config/
+secrets_firebase/
 firbase.txt

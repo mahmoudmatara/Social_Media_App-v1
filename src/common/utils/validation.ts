@@ -9,27 +9,12 @@ const translateObj = {
   },
 };
 
-const matchField = ({
-  original,
-  copy,
-  data,
-  ctx,
-  lang,
-}: {
-  original: string;
-  copy: string;
-  data: any;
-  ctx: z.RefinementCtx;
-  lang?: LanguageEnum;
-}) => {
+const matchField = ({ original, copy, data, ctx, lang }: { original: string; copy: string; data: any; ctx: z.RefinementCtx; lang?: LanguageEnum }) => {
   if (data[original] !== data[copy]) {
     ctx.addIssue({
       code: "custom",
       path: [copy],
-      message:
-        lang === LanguageEnum.AR
-          ? `تعذر تطابق كلا من ${original}, ${copy}`
-          : `Fields '${original}' and '${copy}' do not match`,
+      message: lang === LanguageEnum.AR ? `تعذر تطابق كلا من ${original}, ${copy}` : `Fields '${original}' and '${copy}' do not match`,
     });
   }
 };
@@ -48,16 +33,11 @@ export const generalValidationFields = {
     z
       .string()
       .min(8)
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{8,}$/
-      ),
+      .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{8,}$/),
 
   username: (lang: LanguageEnum) =>
     z.string().min(2, {
-      message:
-        lang === LanguageEnum.AR
-          ? translateObj.username.ar
-          : translateObj.username.en,
+      message: lang === LanguageEnum.AR ? translateObj.username.ar : translateObj.username.en,
     }),
 
   phone: (lang: LanguageEnum) => z.e164(),
@@ -67,13 +47,13 @@ export const generalValidationFields = {
     }),
 
   file: (lang: LanguageEnum) =>
-    z.strictObject({
+    z.object({
       fieldname: z.string(),
       originalname: z.string(),
       encoding: z.string(),
       mimetype: z.string(),
       buffer: z.instanceof(Buffer),
       size: z.number(),
-      path: z.string(),
+      path: z.string().optional(),
     }),
 };

@@ -31,8 +31,9 @@ userController.post(
 userController.post(
   "/logout",
   authentication(),
+  validationMiddleware(validators.logoutValidation),
   responseFormatter(async (req: Request, res: Response, next: NextFunction) => {
-    const data = await userService.logoutService(req.payload, req.user, req.body);
+    const data = await userService.logoutService(req.payload, req.user, req.validate.body);
     return data;
   }),
 );
@@ -79,13 +80,36 @@ userController.get(
 userController.patch(
   "/profile-image",
   authentication(TokenTypeEnum.ACCESS),
+  responseFormatter(async (req: Request, res: Response, next: NextFunction): Promise<IResponse<string>> => {
+    const url = await userService.profileImage(req.body, req.user);
+    return { res, data: url };
+  }),
+);
+
+// userController.patch(
+//   "/profile-image",
+//   authentication(TokenTypeEnum.ACCESS),
+//   uploadMiddleware({
+//     multerMiddleware: localFileUpload({}).single("attachment"),
+//     validation: fileValidation.image,
+//     customPath: "User",
+//   }),
+//   responseFormatter(async (req: Request, res: Response, next: NextFunction): Promise<IResponse<IUser>> => {
+//     const account = await userService.profileImage(req.file as IFile, req.user);
+//     return { res, data: account };
+//   }),
+// );
+
+userController.patch(
+  "/profile-cover-image",
+  authentication(TokenTypeEnum.ACCESS),
   uploadMiddleware({
-    multerMiddleware: localFileUpload({}).single("attachment"),
+    multerMiddleware: localFileUpload({}).array("attachments"),
     validation: fileValidation.image,
     customPath: "User",
   }),
   responseFormatter(async (req: Request, res: Response, next: NextFunction): Promise<IResponse<IUser>> => {
-    const account = await userService.profileImage(req.file as IFile, req.user);
+    const account = await userService.profileCoverImage(req.files as IFile[], req.user);
     return { res, data: account };
   }),
 );

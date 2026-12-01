@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cacheService, CacheService } from "./cache.service";
 import mongoose from "mongoose";
+import { FIREBASE_SERVICE_ACCOUNT_PATH } from "../../config";
 
 type UserIdType = mongoose.Types.ObjectId | string;
 
@@ -12,8 +13,9 @@ export class NotificationService {
   private client: App;
   constructor() {
     this.cacheService = cacheService;
+    const serviceAccount = JSON.parse(readFileSync(resolve(FIREBASE_SERVICE_ACCOUNT_PATH), "utf-8"));
     this.client = initializeApp({
-      credential: cert(JSON.parse(readFileSync(resolve("./src/config/social-app-8d189-firebase-adminsdk-fbsvc-888f075eeb.json")) as unknown as string)),
+      credential: cert(serviceAccount),
     });
   }
 
@@ -47,9 +49,17 @@ export class NotificationService {
       notification,
     });
   }
-
-  async sendNotifications({ tokens, notification }: { tokens: string[]; notification: { title: string; body: string; imageUrl?: string } }) {
-    return await Promise.allSettled(
+  
+  async sendNotifications({
+    userId,
+    tokens,
+    notification,
+  }: {
+    userId: UserIdType;
+    tokens: string[];
+    notification: { title: string; body: string; imageUrl?: string };
+  }) {
+    const results = await Promise.allSettled(
       tokens.map((token) =>
         this.sendNotification({
           token,
@@ -57,6 +67,17 @@ export class NotificationService {
         }),
       ),
     );
+
+    const deadCodes = ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"];
+
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      if (result?.status === "rejected" && deadCodes.includes(result.reason?.code)) {
+        await this.removeFCM({ userId, FCM: tokens[i] as string });
+      }
+    }
+
+    return results;
   }
 }
 

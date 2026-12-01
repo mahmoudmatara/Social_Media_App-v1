@@ -1,4 +1,5 @@
-import { IPost, PostModel } from "../../model";
+import { PostModel } from "../../model";
+import { IPost } from "../interface";
 import { DatabaseRepository } from "./base.repository";
 
 export class PostRepository extends DatabaseRepository<IPost> {

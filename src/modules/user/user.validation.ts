@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LanguageEnum } from "../../common/enum";
+import { LanguageEnum, LogoutEnum } from "../../common/enum";
 import { generalValidationFields } from "../../common/utils";
 
 export const updateProfileValidation = (lang: LanguageEnum) => {
@@ -44,3 +44,11 @@ export const privacyValidation = (lang: LanguageEnum) => {
   });
 };
 
+export const logoutValidation = (lang: LanguageEnum) => {
+  return z.object({
+    body: z.strictObject({
+      action: z.enum(LogoutEnum).default(LogoutEnum.DEVICE),
+      FCM: z.string().trim().min(10).optional(),
+    }),
+  });
+};

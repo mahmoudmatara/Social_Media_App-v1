@@ -168,6 +168,7 @@ export class AuthenticationService {
     if (!match) throw new NotFoundException("Invalid login data");
 
     await this.notificationService.sendNotifications({
+      userId: account._id,
       tokens: await this.notificationService.getFCMs({ userId: account._id }),
       notification: { title: "LOGIN SESSION", body: "NEW LOGIN" },
     });
