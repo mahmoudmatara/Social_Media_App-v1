@@ -57,6 +57,17 @@ postRouter.get(
   }),
 );
 
+postRouter.get(
+  "/one-post",
+  authentication(TokenTypeEnum.ACCESS),
+  validationMiddleware(validators.getPostValidation),
+  responseFormatter(async (req: Request, res: Response, next: NextFunction): Promise<IResponse<IPost>> => {
+    const { postId } = req.validate.query;
+    const data = await postService.getPost(postId, req.user);
+    return { data, res, status: 200 };
+  }),
+);
+
 postRouter.patch(
   "/:postId/react",
   authentication(TokenTypeEnum.ACCESS),

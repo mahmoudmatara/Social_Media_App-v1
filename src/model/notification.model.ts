@@ -1,6 +1,7 @@
 import mongoose, { HydratedDocument } from "mongoose";
 import { NotificationTypeEnum } from "../common/enum";
 import { INotification } from "../common/interface";
+import { softDeletePlugin } from "./softDelete";
 
 const notificationSchema = new mongoose.Schema<INotification>(
   {
@@ -44,6 +45,7 @@ const notificationSchema = new mongoose.Schema<INotification>(
   },
 );
 
+notificationSchema.plugin(softDeletePlugin);
 notificationSchema.index({ recipientId: 1, createdAt: -1 });
 notificationSchema.index({ recipientId: 1, isSeen: 1 });
 notificationSchema.index({ commentId: 1 });

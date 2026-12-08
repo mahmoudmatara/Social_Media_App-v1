@@ -10,11 +10,27 @@ import { createOtp, toObjectId } from "../../common/utils";
 import { userNotificationService, UserNotificationService } from "../notification/notification.service";
 import { NotificationTypeEnum, PrivacyPostEnum } from "../../common/enum";
 import { IPaginate, IPost, IUser } from "../../common/interface";
-import { HydratedDocument, UpdateQuery } from "mongoose";
+import { DefaultSchemaOptions, Document, HydratedDocument, Types, UpdateQuery } from "mongoose";
 
 // const deleteImage = async (path: string) => {
 //   await unlink(resolve(`./${path}`)).catch(() => {});
 // };
+
+const populate = [
+  {
+    path: "createdBy",
+    populate: [{ path: "friends" }],
+  },
+  {
+    path: "mentions",
+  },
+  {
+    path: "sharedBy",
+  },
+  {
+    path: "reactions.createdBy",
+  },
+];
 
 export class PostService {
   private readonly userRepository: UserRepository;
@@ -44,6 +60,12 @@ export class PostService {
   async getPost(postId: string, user: HydratedUser): Promise<IPost> {
     const post = await this.postRepository.findOne({
       filter: { _id: postId, ...this.getPrivacy(user) },
+      options: {
+        populate: [
+          { path: "createdBy", select: "firstName lastName image" },
+          { path: "reactions.createdBy", select: "firstName lastName image" },
+        ],
+      },
     });
     if (!post) throw new NotFoundException("Invalid post");
     return post;
@@ -249,6 +271,8 @@ export class PostService {
 
   //SERVICE REACT WITH (UPDATE AGGREGATION PIPELINE)
   async reactPost(user: HydratedUser, { postId }: ReactDto["params"], { emoji }: ReactDto["body"]): Promise<IPost> {
+    console.log({ emoji, postId });
+
     const post = await this.postRepository.findOneAndUpdate({
       filter: { _id: postId, ...this.getPrivacy(user) },
       update: [
@@ -327,7 +351,7 @@ export class PostService {
           },
         },
       ],
-      options: { updatePipeline: true },
+      options: { updatePipeline: true, populate: populate },
     });
     if (!post) throw new NotFoundException("Post not found");
 
@@ -346,8 +370,8 @@ export class PostService {
     const keys = [...(post.attachments ?? []), ...comments.flatMap((item) => item.attachments ?? [])];
 
     // DB first, then notifications, then S3 (best effort)
-    await this.commentRepository.deleteMany({ filter: { postId: post._id } });
-    await this.postRepository.deleteOne({ filter: { _id: post._id } });
+    await this.commentRepository.softDeleteMany({ filter: { postId: post._id } });
+    await this.postRepository.softDeleteOne({ filter: { _id: post._id } });
     await this.userNotificationService.deleteByPostNotification(post._id);
     if (keys.length) {
       await this.cloudService.deleteAssets({ Keys: keys }).catch((error) => console.log("Delete assets failed", error));

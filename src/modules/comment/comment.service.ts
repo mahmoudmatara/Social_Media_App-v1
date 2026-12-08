@@ -8,7 +8,16 @@ import { userNotificationService, UserNotificationService } from "../notificatio
 import { NotificationTypeEnum, PrivacyPostEnum } from "../../common/enum";
 import { IPaginate, IComment } from "../../common/interface";
 import mongoose, { HydratedDocument, UpdateQuery } from "mongoose";
-import { CreateCommentDto, CreateReplyCommentDto, DeleteCommentDto, GetAllCommentsDto, GetMyCommentsDto, ReactDto, UpdateCommentDto } from "./dto/comment.dto";
+import {
+  CreateCommentDto,
+  CreateReplyCommentDto,
+  DeleteCommentDto,
+  GetAllCommentsDto,
+  GetMyCommentsDto,
+  GetRepliesDto,
+  ReactDto,
+  UpdateCommentDto,
+} from "./dto/comment.dto";
 import { commentRepository, CommentRepository } from "./../../common/repository/comment.repository";
 import { postService, PostService } from "../post";
 import { Params } from "zod/v4/core";
@@ -344,6 +353,7 @@ export class CommentService {
     });
 
     if (!parentComment?.postId) throw new NotFoundException("Fail to find matching comment");
+    if (parentComment.postId.toString() !== postId.toString()) throw new BadRequestException("Comment does not belong to this post");
 
     await this.postService.getPost(postId, user);
 
@@ -381,17 +391,31 @@ export class CommentService {
       throw error;
     }
 
+    await this.userNotificationService
+      .createNotification({
+        senderId: user._id,
+        recipientId: parentComment.createdBy as mongoose.Types.ObjectId,
+        type: NotificationTypeEnum.REPLY,
+        postId: toObjectId(postId),
+        commentId: comment._id,
+        push: { title: "New reply", body: `${user.username} replied to your comment` },
+      })
+      .catch((error) => console.log("Reply notification failed", error));
+
     if (mentions?.length) {
       await Promise.allSettled(
-        mentions.map((mentionedId) =>
-          this.userNotificationService.createNotification({
-            senderId: user._id,
-            recipientId: toObjectId(mentionedId),
-            type: NotificationTypeEnum.MENTION,
-            postId: comment._id,
-            push: { title: "You were mentioned", body: `${user.username} mentioned you in a post` },
-          }),
-        ),
+        mentions
+          .filter((id) => id !== String(parentComment.createdBy))
+          .map((mentionedId) =>
+            this.userNotificationService.createNotification({
+              senderId: user._id,
+              recipientId: toObjectId(mentionedId),
+              type: NotificationTypeEnum.MENTION,
+              postId: toObjectId(postId),
+              commentId: comment._id,
+              push: { title: "You were mentioned", body: `${user.username} mentioned you in a reply` },
+            }),
+          ),
       );
     }
 
@@ -409,16 +433,34 @@ export class CommentService {
     const isPostOwner = post.createdBy.toString() === user._id.toString();
     if (!isCommentOwner && !isPostOwner) throw new NotFoundException("Comment not found");
 
-    const replies = comment.commentId ? [] : await this.commentRepository.find({ filter: { commentId: comment._id } });
-    const all = [comment, ...replies];
-    const ids = all.map((item) => item._id);
-    const keys = all.flatMap((item) => item.attachments ?? []);
-
-    await this.commentRepository.deleteMany({ filter: { _id: { $in: ids } } });
-    await this.userNotificationService.deleteByCommentsNotification(ids);
-    if (keys.length) {
-      await this.cloudService.deleteAssets({ Keys: keys }).catch((error) => console.log("Delete assets failed", error));
+    // كل الـ replies (على أي عمق) تحت الكومنت ده
+    const ids: mongoose.Types.ObjectId[] = [comment._id];
+    let level = [comment._id];
+    while (level.length) {
+      const children = await this.commentRepository.find({ filter: { commentId: { $in: level } }, options: { select: "_id" } });
+      level = children.map((item) => item._id);
+      ids.push(...level);
     }
+
+    // Soft delete للكومنت + الـ replies + النوتيفيكاشن (الصور بتفضل على S3)
+    await this.commentRepository.softDeleteMany({ filter: { _id: { $in: ids } } });
+    await this.userNotificationService.deleteByCommentsNotification(ids);
+  }
+
+  async getReplies(user: HydratedUser, { commentId, page, limit }: GetRepliesDto): Promise<IPaginate<IComment>> {
+    const parent = await this.commentRepository.findOne({ filter: { _id: commentId } });
+    if (!parent) throw new NotFoundException("Comment not found");
+    await this.postService.getPost(parent.postId.toString(), user);
+
+    return await this.commentRepository.paginate({
+      filter: { commentId: parent._id },
+      options: {
+        sort: { createdAt: 1 },
+        populate: [{ path: "createdBy", select: "username firstName lastName image" }],
+      },
+      page,
+      limit,
+    });
   }
 }
 

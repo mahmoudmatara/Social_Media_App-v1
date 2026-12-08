@@ -10,4 +10,5 @@ export interface INotification {
   isSeen: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: Date;
 }

@@ -87,28 +87,28 @@ export class UserNotificationService {
     });
   }
 
-  async deleteNotification(user: HydratedUser, notificationId: string) {
-    const result = await this.notificationRepository.deleteOne({
-      filter: { _id: toObjectId(notificationId), recipientId: user._id },
-    });
-    if (result.deletedCount == 0) throw new NotFoundException("Notification not found");
-  }
-
   async deleteFriendRequestNotification({ senderId, recipientId }: { senderId: mongoose.Types.ObjectId; recipientId: mongoose.Types.ObjectId }) {
     await this.notificationRepository.deleteMany({
       filter: { senderId, recipientId, type: NotificationTypeEnum.FRIEND_REQUEST },
     });
   }
 
+  async deleteNotification(user: HydratedUser, notificationId: string) {
+    const result = await this.notificationRepository.softDeleteOne({
+      filter: { _id: toObjectId(notificationId), recipientId: user._id },
+    });
+    if (result.matchedCount == 0) throw new NotFoundException("Notification not found");
+  }
+
   async deleteByCommentsNotification(commentIds: mongoose.Types.ObjectId[]) {
     if (!commentIds.length) return;
-    await this.notificationRepository.deleteMany({
+    await this.notificationRepository.softDeleteMany({
       filter: { commentId: { $in: commentIds } },
     });
   }
 
   async deleteByPostNotification(postId: mongoose.Types.ObjectId) {
-    await this.notificationRepository.deleteMany({
+    await this.notificationRepository.softDeleteMany({
       filter: { postId },
     });
   }

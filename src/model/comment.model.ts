@@ -1,6 +1,7 @@
 import mongoose, { HydratedDocument } from "mongoose";
 import { reactionSchema } from "./post.model";
 import { IComment } from "../common/interface";
+import { softDeletePlugin } from "./softDelete";
 
 const commentSchema = new mongoose.Schema<IComment>(
   {
@@ -45,9 +46,10 @@ commentSchema.virtual("replies", {
   localField: "_id",
   foreignField: "commentId",
   ref: "Comment",
-  justOne: true,
+  justOne: false,
 });
 
+commentSchema.plugin(softDeletePlugin);
 commentSchema.index({ createdBy: 1, createdAt: -1 });
 
 commentSchema.pre("validate", function () {

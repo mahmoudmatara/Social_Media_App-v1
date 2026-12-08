@@ -21,4 +21,5 @@ export interface IPost {
   allowShare: boolean;
   createdAt?: Date;
   updatedAt?: Date;
+  deletedAt?: Date;
 }

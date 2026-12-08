@@ -2,9 +2,13 @@ import { NextFunction, Request, Response } from "express";
 import { RoleEnum, TokenTypeEnum } from "../common/enum";
 import { tokenService } from "../common/service/token.service";
 import { BadRequestException, ForbiddenException, UnauthorizedException } from "../common/exception";
+import { HydratedUser } from "../model";
 
-export const bearerAuth = async ({ req, tokenType }: { req: Request; tokenType: TokenTypeEnum }) => {
+export const bearerAuth = async ({ req, tokenType = TokenTypeEnum.ACCESS }: { req: Request; tokenType?: TokenTypeEnum }) => {
   const [key, credential] = (req.headers["authorization"]?.split(" ") || []) as [string, string];
+  if (key != "Bearer" || !credential) {
+    throw new UnauthorizedException();
+  }
   const { user, payload } = await tokenService.decodeToken({ authorization: credential, tokenType: tokenType });
   req.user = user;
   req.payload = payload;
@@ -46,4 +50,10 @@ export const authorization = (accessRole: RoleEnum) => {
       next(error);
     }
   };
+};
+
+export const GqlAuthorization = async (accessRole: RoleEnum, user: HydratedUser) => {
+  if (user.role < accessRole) {
+    throw new ForbiddenException("Not allowed");
+  }
 };

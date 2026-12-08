@@ -1,5 +1,5 @@
 import dns from "node:dns";
-dns.setServers(["8.8.8.8"]);
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 import express from "express";
 import { globalErrorHandling } from "./middleware/error.middleware";
@@ -15,6 +15,9 @@ import { promisify } from "node:util";
 import { pipeline } from "node:stream";
 import notificationRouter from "./modules/notification/notification.controller";
 import commentRouter from "./modules/comment/comment.controller";
+import { createHandler } from "graphql-http/lib/use/express";
+import { schema } from "./modules/graphql/graphql.schema";
+import { authentication } from "./middleware";
 
 const s3ResponsePip = promisify(pipeline);
 
@@ -44,6 +47,7 @@ app.get("/uploads/pre-signed/*path", async (req: express.Request, res: express.R
   });
   return res.status(200).json({ message: "Done", url });
 });
+
 app.get("/uploads/*path", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
   const Key = (req.params.path as string[]).join("/");
   const { download = "false", filename = (req.params.path as string[]).pop() } = req.query as { download?: "true" | "false"; filename?: string };
@@ -57,6 +61,8 @@ app.get("/uploads/*path", async (req: express.Request, res: express.Response, ne
   return await s3ResponsePip(Body as NodeJS.ReadableStream, res);
 });
 
+app.all("/graphql", authentication(), createHandler({ schema, context: (req) => ({ req }) }));
+
 app.all("/", async (req: express.Request, res: express.Response, next: express.NextFunction): Promise<express.Response> => {
   return res.status(200).json({ message: "Done" });
 });
@@ -67,4 +73,4 @@ app.use("/post", postRouter);
 app.use("/friend", friendRouter);
 app.use("/notification", notificationRouter);
 app.use("/comment", commentRouter);
-app.use(globalErrorHandling); 
+app.use(globalErrorHandling);

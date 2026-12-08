@@ -256,4 +256,13 @@ export abstract class DatabaseRepository<TRawDocType> {
   async insertMany(data: AnyKeys<TRawDocType>) {
     return await this.model.insertMany(data);
   }
+
+  //SOFT DELETE REPOSITORY
+  async softDeleteOne({ filter = {} }: { filter?: QueryFilter<TRawDocType> }): Promise<UpdateWriteOpResult> {
+    return await this.model.updateOne(filter, { deletedAt: new Date() } as UpdateQuery<TRawDocType>);
+  }
+
+  async softDeleteMany({ filter = {} }: { filter?: QueryFilter<TRawDocType> }): Promise<UpdateWriteOpResult> {
+    return await this.model.updateMany(filter, { deletedAt: new Date() } as UpdateQuery<TRawDocType>);
+  }
 }

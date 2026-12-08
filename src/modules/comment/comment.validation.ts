@@ -79,6 +79,14 @@ export const listAllCommentValidation = (lang: LanguageEnum) => {
   });
 };
 
+export const listAllCommentGQLValidation = (lang: LanguageEnum) => {
+  return z.strictObject({
+    postId: generalValidationFields.id(lang),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  });
+};
+
 export const reactValidation = (lang: LanguageEnum) => {
   return z.object({
     params: z.strictObject({
@@ -119,6 +127,16 @@ export const deleteCommentValidation = (lang: LanguageEnum) => {
   return z.object({
     params: z.strictObject({
       commentId: generalValidationFields.id(lang),
+    }),
+  });
+};
+
+export const listRepliesValidation = (lang: LanguageEnum) => {
+  return z.object({
+    query: z.strictObject({
+      commentId: generalValidationFields.id(lang),
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(10),
     }),
   });
 };

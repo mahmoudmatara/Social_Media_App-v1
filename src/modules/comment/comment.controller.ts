@@ -38,6 +38,16 @@ commentRouter.post(
   }),
 );
 
+commentRouter.get(
+  "/replies",
+  authentication(TokenTypeEnum.ACCESS),
+  validationMiddleware(validators.listRepliesValidation),
+  responseFormatter(async (req: Request, res: Response, next: NextFunction): Promise<IResponse<IPaginate<IComment>>> => {
+    const data = await commentService.getReplies(req.user, req.validate.query);
+    return { data, res, status: 200 };
+  }),
+);
+
 // commentRouter.patch(
 //   "/update-comment/:commentId",
 //   authentication(TokenTypeEnum.ACCESS),

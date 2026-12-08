@@ -72,6 +72,20 @@ export const listAllPostsValidation = (lang: LanguageEnum) => {
   });
 };
 
+export const getPostValidation = (lang: LanguageEnum) => {
+  return z.object({
+    query: z.strictObject({
+      postId: generalValidationFields.id(lang),
+    }),
+  });
+};
+
+export const GqlListAllPostsValidation = (lang: LanguageEnum) => {
+  return z.strictObject({
+    postId: generalValidationFields.id(lang),
+  });
+};
+
 export const reactValidation = (lang: LanguageEnum) => {
   return z.object({
     params: z.strictObject({
@@ -80,6 +94,13 @@ export const reactValidation = (lang: LanguageEnum) => {
     body: z.strictObject({
       emoji: z.enum(ReactionEnum).default(ReactionEnum.LIKE),
     }),
+  });
+};
+
+export const reactGQLValidation = (lang: LanguageEnum) => {
+  return z.strictObject({
+    postId: generalValidationFields.id(lang),
+    emoji: z.enum(ReactionEnum).default(ReactionEnum.LIKE),
   });
 };
 

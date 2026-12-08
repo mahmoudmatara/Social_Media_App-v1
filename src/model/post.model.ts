@@ -1,6 +1,7 @@
 import mongoose, { HydratedDocument } from "mongoose";
 import { IPost, IReaction } from "../common/interface/post.interface";
 import { PrivacyPostEnum, ReactionEnum } from "../common/enum";
+import { softDeletePlugin } from "./softDelete";
 
 export const reactionSchema = new mongoose.Schema<IReaction>(
   {
@@ -57,9 +58,10 @@ postSchema.virtual("comments", {
   localField: "_id",
   foreignField: "postId",
   ref: "Comment",
-  justOne: true,
+  justOne: false,
 });
 
+postSchema.plugin(softDeletePlugin);
 postSchema.index({ createdBy: 1, createdAt: -1 });
 
 postSchema.pre("validate", function () {
