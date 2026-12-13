@@ -11,6 +11,7 @@ import { userNotificationService, UserNotificationService } from "../notificatio
 import { NotificationTypeEnum, PrivacyPostEnum } from "../../common/enum";
 import { IPaginate, IPost, IUser } from "../../common/interface";
 import { DefaultSchemaOptions, Document, HydratedDocument, Types, UpdateQuery } from "mongoose";
+import { realtimeGetWay, RealtimeGetWay } from "./../realtime/realtime.gateway";
 
 // const deleteImage = async (path: string) => {
 //   await unlink(resolve(`./${path}`)).catch(() => {});
@@ -38,6 +39,7 @@ export class PostService {
   private readonly userNotificationService: UserNotificationService;
   private readonly cloudService: CloudService;
   private readonly commentRepository: CommentRepository;
+  private readonly realtimeGetWay: RealtimeGetWay;
 
   constructor() {
     this.userRepository = new UserRepository();
@@ -45,6 +47,7 @@ export class PostService {
     this.cloudService = cloudService;
     this.userNotificationService = userNotificationService;
     this.commentRepository = commentRepository;
+    this.realtimeGetWay = realtimeGetWay;
   }
 
   getPrivacy(user: HydratedUser) {
@@ -354,6 +357,11 @@ export class PostService {
       options: { updatePipeline: true, populate: populate },
     });
     if (!post) throw new NotFoundException("Post not found");
+
+    const receiversIds = await this.realtimeGetWay.realtimeService.getSockets({ userId: post.createdBy._id });
+    if (receiversIds?.length) {
+      this.realtimeGetWay.getIo().to(receiversIds).emit("reactPost", { postId, user: user._id, emoji });
+    }
 
     return post.toJSON();
   }

@@ -87,6 +87,10 @@ export class TokenService {
   }): Promise<{ user: HydratedUser; payload: JwtPayloadType }> {
     const decode = jwt.decode(authorization) as JwtPayloadType;
 
+    if (!decode || typeof decode === "string" || !decode.aud) {
+      throw new UnauthorizedException("Invalid token");
+    }
+
     const payload = this.verifyToken({ token: authorization, secret: this.getSignature({ tokenType, role: decode.aud[0] as RoleEnum }) });
 
     if (!payload?.sub) {

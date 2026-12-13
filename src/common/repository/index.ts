@@ -3,3 +3,5 @@ export * from "./post.repository";
 export * from "./friendRequest.repository";
 export * from "./notification.repository";
 export * from "./comment.repository";
+export * from "./chat.repository";
+export * from "./chatMessage.repository";

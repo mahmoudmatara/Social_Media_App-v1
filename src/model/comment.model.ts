@@ -21,8 +21,8 @@ const commentSchema = new mongoose.Schema<IComment>(
     },
     content: {
       type: String,
-      min: 5,
-      max: 5000,
+      minlength: 5,
+      maxlength: 5000,
       required: function (this) {
         return !this.attachments?.length;
       },

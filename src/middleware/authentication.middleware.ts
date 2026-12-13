@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { RoleEnum, TokenTypeEnum } from "../common/enum";
 import { tokenService } from "../common/service/token.service";
-import { BadRequestException, ForbiddenException, UnauthorizedException } from "../common/exception";
+import { BadRequestException, ForbiddenException, ToGqlError, UnauthorizedException } from "../common/exception";
 import { HydratedUser } from "../model";
 
 export const bearerAuth = async ({ req, tokenType = TokenTypeEnum.ACCESS }: { req: Request; tokenType?: TokenTypeEnum }) => {
@@ -53,6 +53,12 @@ export const authorization = (accessRole: RoleEnum) => {
 };
 
 export const GqlAuthorization = async (accessRole: RoleEnum, user: HydratedUser) => {
+  if (user.role < accessRole) {
+    throw ToGqlError(new ForbiddenException("Not allowed"));
+  }
+};
+
+export const SocketAuthorization = async (accessRole: RoleEnum, user: HydratedUser) => {
   if (user.role < accessRole) {
     throw new ForbiddenException("Not allowed");
   }

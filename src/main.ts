@@ -18,6 +18,7 @@ import commentRouter from "./modules/comment/comment.controller";
 import { createHandler } from "graphql-http/lib/use/express";
 import { schema } from "./modules/graphql/graphql.schema";
 import { authentication } from "./middleware";
+import chatRouter from "./modules/chat/chat.controller";
 
 const s3ResponsePip = promisify(pipeline);
 
@@ -73,4 +74,5 @@ app.use("/post", postRouter);
 app.use("/friend", friendRouter);
 app.use("/notification", notificationRouter);
 app.use("/comment", commentRouter);
+app.use("/chat", chatRouter);
 app.use(globalErrorHandling);
